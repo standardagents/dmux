@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Text, useInput, useFocus, useStdout } from 'ink';
 import stringWidth from 'string-width';
-import { wrapText, findCursorInWrappedLines, findCharIndexAtWidth, preprocessPastedContent } from '../../utils/input.js';
+import {
+  wrapText,
+  findCursorInWrappedLines,
+  findCharIndexAtWidth,
+  findGraphemeStart,
+  findNextGraphemeIndex,
+  preprocessPastedContent,
+} from '../../utils/input.js';
 
 interface CleanTextInputProps {
   value: string;
@@ -73,19 +80,18 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
   // Reduce by 1 more to prevent edge case where text exactly fills width
   const maxWidth = propMaxWidth || Math.max(20, terminalWidth - 7);
 
-  // Keep cursor in bounds
+  // Keep cursor in bounds and outside partially edited graphemes.
   useEffect(() => {
-    if (cursor > value.length) {
-      setCursor(value.length);
-    } else if (cursor < 0) {
-      setCursor(0);
+    const boundedPosition = findGraphemeStart(value, cursor);
+    if (cursor !== boundedPosition) {
+      setCursor(boundedPosition);
     }
-  }, [value.length, cursor]);
+  }, [value, cursor]);
 
   // Update cursor when cursorPosition prop changes
   useEffect(() => {
     if (cursorPosition !== undefined) {
-      const boundedPosition = Math.max(0, Math.min(cursorPosition, value.length));
+      const boundedPosition = findGraphemeStart(value, cursorPosition);
       setCursor(boundedPosition);
     }
   }, [cursorPosition, value.length]);
@@ -307,11 +313,12 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
       }
       
       if (cursor > 0) {
-        const before = value.slice(0, cursor - 1);
+        const previousCursor = findGraphemeStart(value, cursor - 1);
+        const before = value.slice(0, previousCursor);
         const after = value.slice(cursor);
         const newValue = before + after;
         onChange(newValue);
-        setCursor(cursor - 1);
+        setCursor(previousCursor);
       }
       return;
     }
@@ -351,7 +358,8 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
       const currentWrapped = wrapped[currentPos.line]!;
       const isLastLine = currentPos.line === wrapped.length - 1;
       if (currentWrapped.gapSize === 0 && !isLastLine && currentWrapped.line.length > 0) {
-        absolutePos -= 1;
+        absolutePos -= currentWrapped.line.length
+          - findGraphemeStart(currentWrapped.line, currentWrapped.line.length - 1);
       }
       setCursor(Math.min(absolutePos, value.length));
       return;
@@ -359,13 +367,13 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
 
     // Left arrow
     if (key.leftArrow && !disableArrowKeys) {
-      setCursor(Math.max(0, cursor - 1));
+      setCursor(findGraphemeStart(value, cursor - 1));
       return;
     }
 
     // Right arrow
     if (key.rightArrow && !disableArrowKeys) {
-      setCursor(Math.min(value.length, cursor + 1));
+      setCursor(findNextGraphemeIndex(value, cursor));
       return;
     }
 
@@ -387,7 +395,7 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
         // Cap for forced-break lines to stay on this line
         const isTargetLastLine = targetLine === wrapped.length - 1;
         if (targetWrapped.gapSize === 0 && !isTargetLastLine) {
-          targetCol = Math.min(targetCol, Math.max(0, targetWrapped.line.length - 1));
+          targetCol = Math.min(targetCol, findGraphemeStart(targetWrapped.line, targetWrapped.line.length - 1));
         }
         
         // Convert back to absolute position
@@ -405,7 +413,7 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
         // Cap for forced-break lines to stay on this line
         const isTargetLastLine = targetLine === wrapped.length - 1;
         if (targetWrapped.gapSize === 0 && !isTargetLastLine) {
-          targetCol = Math.min(targetCol, Math.max(0, targetWrapped.line.length - 1));
+          targetCol = Math.min(targetCol, findGraphemeStart(targetWrapped.line, targetWrapped.line.length - 1));
         }
         
         // Convert back to absolute position
@@ -668,10 +676,11 @@ const CleanTextInput: React.FC<CleanTextInputProps> = ({
         
         if (hasCursor) {
           // Ensure cursor position is valid
-          const actualCol = Math.min(cursorPos.col, line.length);
+          const actualCol = findGraphemeStart(line, cursorPos.col);
+          const nextCol = findNextGraphemeIndex(line, actualCol);
           const before = line.slice(0, actualCol);
-          const at = line[actualCol] || ' ';
-          const after = line.slice(actualCol + 1);
+          const at = line.slice(actualCol, nextCol) || ' ';
+          const after = line.slice(nextCol);
           
           // Check if cursor is within a paste tag
           const tagPattern = /\[#\d+ Pasted, \d+ lines?\]/g;
