@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import chalk from 'chalk';
 import { LogService } from '../services/LogService.js';
 
@@ -100,6 +100,39 @@ function checkGitVersion(minVersion: string): DependencyCheck {
 }
 
 
+/** Check that Git can create worktrees from the current checkout. */
+function checkGitRepository(cwd: string): DependencyCheck {
+  const options = { cwd, encoding: 'utf-8' as const, stdio: 'pipe' as const };
+  try {
+    const insideWorktree = execFileSync('git', ['rev-parse', '--is-inside-work-tree'], options).trim();
+    if (insideWorktree !== 'true') {
+      return {
+        valid: false,
+        errors: ['Run dmux inside a Git working tree (a normal checkout or linked worktree).'],
+      };
+    }
+  } catch (error) {
+    const stderr = (error as { stderr?: string | Buffer }).stderr?.toString().trim();
+    return {
+      valid: false,
+      errors: [
+        `Could not read a Git working tree in ${cwd}.${stderr ? `\n    ${stderr}` : ''}`,
+        'Run dmux from an existing repository. For a new project, run "git init" and create an initial commit first.',
+      ],
+    };
+  }
+
+  try {
+    execFileSync('git', ['rev-parse', '--verify', 'HEAD^{commit}'], options);
+    return { valid: true, errors: [] };
+  } catch {
+    return {
+      valid: false,
+      errors: ['Git HEAD does not point to a commit. Create an initial commit before starting dmux.'],
+    };
+  }
+}
+
 /**
  * Parse version string into comparable array [major, minor, patch]
  */
@@ -132,7 +165,7 @@ function compareVersions(a: number[], b: number[]): number {
  * Validate all system requirements for dmux
  * Returns validation result with errors and warnings
  */
-export async function validateSystemRequirements(): Promise<ValidationResult> {
+export async function validateSystemRequirements(cwd: string = process.cwd()): Promise<ValidationResult> {
   const checks = {
     tmux: checkTmuxVersion('3.0'),
     git: checkGitVersion('2.20'),
@@ -144,9 +177,12 @@ export async function validateSystemRequirements(): Promise<ValidationResult> {
   // Collect errors
   errors.push(...checks.tmux.errors);
   errors.push(...checks.git.errors);
+  if (checks.git.valid) {
+    errors.push(...checkGitRepository(cwd).errors);
+  }
 
   return {
-    canRun: checks.tmux.valid && checks.git.valid,
+    canRun: errors.length === 0,
     warnings,
     errors
   };
@@ -160,12 +196,12 @@ export function printValidationResults(result: ValidationResult): void {
   const logger = LogService.getInstance();
 
   if (result.errors.length > 0) {
-    console.error(chalk.red.bold('\n❌ System Requirements Check Failed:\n'));
+    console.error(chalk.red.bold('\n❌ Startup Check Failed:\n'));
     result.errors.forEach(error => {
       console.error(chalk.red(`  • ${error}`));
       logger.error(error, 'systemCheck');
     });
-    console.error(chalk.yellow('\nPlease install missing dependencies and try again.\n'));
+    console.error(chalk.yellow('\nResolve the errors above and try again.\n'));
     process.exit(1);
   }
 
