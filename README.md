@@ -38,6 +38,11 @@ cd /path/to/your/project
 dmux
 ```
 
+Start from a Git working tree with at least one commit. For a new project,
+run `git init` and create an initial commit first. dmux checks this before
+creating its configuration or starting a tmux session. Existing linked
+worktrees and subdirectories within a repository are supported.
+
 Press `n` to create a new pane, type a prompt, pick one or more agents (or none for a plain terminal), and dmux handles the rest &mdash; worktree, branch, and agent launch.
 
 On first run, dmux can configure a primary inference provider/model and an optional backup. It discovers models from the provider when possible and supports API-key providers, custom OpenAI-compatible endpoints, a Codex login backed by your ChatGPT subscription, or a Grok Build login backed by your SpaceXAI subscription. Reopen the flow with `s` → **Inference Providers**.
