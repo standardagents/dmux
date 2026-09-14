@@ -1,7 +1,12 @@
 import { execSync } from 'child_process';
 
 export const MAX_VISIBLE_BRANCHES = 10;
-export const BASE_BRANCH_ERROR_MESSAGE = 'Base branch must match an existing local branch (choose from the list).';
+export const BASE_BRANCH_ERROR_MESSAGE = 'Base branch must match an existing local or remote branch.';
+
+export interface BaseBranchOptions {
+  availableBranches: string[];
+  suggestedBranches: string[];
+}
 
 export interface BaseBranchEnterResolution {
   accepted: boolean;
@@ -24,6 +29,36 @@ export function loadLocalBranchNames(repoRoot: string): string[] {
   } catch {
     return [];
   }
+}
+
+export function loadBaseBranchOptions(repoRoot: string): BaseBranchOptions {
+  const localBranches = loadLocalBranchNames(repoRoot);
+  const availableBranches = new Set(localBranches);
+  const suggestedBranches = new Set(localBranches);
+
+  try {
+    const raw = execSync(
+      "git for-each-ref --sort=-committerdate --format='%(refname:short)%09%(refname:strip=3)%09%(symref)' refs/remotes",
+      { cwd: repoRoot, encoding: 'utf-8', stdio: 'pipe' }
+    );
+
+    for (const line of raw.split('\n')) {
+      const [branch, localName, symbolicTarget] = line.split('\t');
+      if (!branch || symbolicTarget) continue;
+
+      availableBranches.add(branch);
+      if (!localBranches.includes(localName)) {
+        suggestedBranches.add(branch);
+      }
+    }
+  } catch {
+    // Local branches remain usable if remote refs cannot be read.
+  }
+
+  return {
+    availableBranches: [...availableBranches],
+    suggestedBranches: [...suggestedBranches],
+  };
 }
 
 export function parseBranchList(raw: string): string[] {
@@ -90,6 +125,12 @@ export function resolveBaseBranchEnter(input: {
   filteredBranches: string[];
   selectedIndex: number;
 }): BaseBranchEnterResolution {
+  const trimmed = input.baseBranch.trim();
+  // An explicitly typed remote may be hidden behind its local counterpart.
+  if (input.availableBranches.includes(trimmed) && !input.filteredBranches.includes(trimmed)) {
+    return { accepted: true, nextValue: trimmed };
+  }
+
   if (input.filteredBranches.length > 0 && input.selectedIndex < input.filteredBranches.length) {
     return {
       accepted: true,
@@ -97,7 +138,6 @@ export function resolveBaseBranchEnter(input: {
     };
   }
 
-  const trimmed = input.baseBranch.trim();
   if (!trimmed) {
     return {
       accepted: true,
