@@ -10,6 +10,26 @@ const getGraphemes = (str: string): string[] => (
     : Array.from(str)
 );
 
+// Cursor offsets remain UTF-16 indices, but must fall between whole graphemes.
+export const findGraphemeStart = (str: string, index: number): number => {
+  let start = 0;
+  for (const grapheme of getGraphemes(str)) {
+    const end = start + grapheme.length;
+    if (index < end) return start;
+    start = end;
+  }
+  return str.length;
+};
+
+export const findNextGraphemeIndex = (str: string, index: number): number => {
+  let end = 0;
+  for (const grapheme of getGraphemes(str)) {
+    end += grapheme.length;
+    if (end > index) return end;
+  }
+  return str.length;
+};
+
 // Find the UTF-16 string index where cumulative display width would exceed targetWidth.
 // Returns the string index for the last whole grapheme that fits within targetWidth columns.
 export const findCharIndexAtWidth = (str: string, targetWidth: number): number => {
@@ -90,7 +110,7 @@ export const wrapText = (text: string, width: number): WrappedLine[] => {
         } else {
           const firstSpace = remaining.indexOf(' ');
           if (firstSpace > 0 && firstSpace < maxCharIdx) breakPoint = firstSpace;
-          else breakPoint = Math.max(1, maxCharIdx); // ensure at least 1 char progress
+          else breakPoint = maxCharIdx || findNextGraphemeIndex(remaining, 0);
         }
         const segment = remaining.slice(0, breakPoint);
         const nextChar = remaining[breakPoint];

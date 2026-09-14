@@ -12,6 +12,11 @@ describe('input utils: paste sanitation', () => {
 });
 
 describe('input utils: wrapText', () => {
+  it.each(['🙂', '👩‍💻', 'e\u0301'])('preserves whole %s characters in a one-column input', (grapheme) => {
+    expect(wrapText(grapheme.repeat(2), 1).map(({ line }) => line))
+      .toEqual([grapheme, grapheme]);
+  });
+
   it('wraps by words, returns multiple lines', () => {
     const text = 'alpha beta gamma delta epsilon zeta';
     const lines = wrapText(text, 12);
