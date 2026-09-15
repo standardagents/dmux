@@ -28,8 +28,9 @@ import {
   filterBranches,
   getVisibleBranchWindow,
   isValidBaseBranchOverride,
-  loadLocalBranchNames,
+  loadBaseBranchOptions,
   resolveBaseBranchEnter,
+  type BaseBranchOptions,
 } from "./newPaneGitOptions.js"
 import {
   getNextNewPaneField,
@@ -66,7 +67,10 @@ export const NewPanePopupApp: React.FC<{ resultFile: string }> = ({ resultFile }
   const [baseBranch, setBaseBranch] = useState("")
   const [branchName, setBranchName] = useState("")
   const [activeGitField, setActiveGitField] = useState<'baseBranch' | 'branchName'>('baseBranch')
-  const [availableBranches, setAvailableBranches] = useState<string[]>([])
+  const [{ availableBranches, suggestedBranches }, setBranchOptions] = useState<BaseBranchOptions>({
+    availableBranches: [],
+    suggestedBranches: [],
+  })
   const [filteredBranches, setFilteredBranches] = useState<string[]>([])
   const [selectedBranchIndex, setSelectedBranchIndex] = useState(0)
   const [gitOptionsError, setGitOptionsError] = useState<string | null>(null)
@@ -120,8 +124,7 @@ export const NewPanePopupApp: React.FC<{ resultFile: string }> = ({ resultFile }
       return
     }
 
-    const branches = loadLocalBranchNames(FILE_SCAN_ROOT)
-    setAvailableBranches(branches)
+    setBranchOptions(loadBaseBranchOptions(FILE_SCAN_ROOT))
   }, [])
 
   useEffect(() => {
@@ -131,11 +134,11 @@ export const NewPanePopupApp: React.FC<{ resultFile: string }> = ({ resultFile }
       return
     }
 
-    const matches = filterBranches(availableBranches, baseBranch)
+    const matches = filterBranches(suggestedBranches, baseBranch)
 
     setFilteredBranches(matches)
     setSelectedBranchIndex((prev) => clampSelectedIndex(prev, matches.length))
-  }, [mode, activeGitField, baseBranch, availableBranches])
+  }, [mode, activeGitField, baseBranch, suggestedBranches])
 
   useEffect(() => {
     if (gitOptionsError) {

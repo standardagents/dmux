@@ -64,7 +64,7 @@ dmux creates a tmux pane for each task. Every pane gets its own git worktree and
 dmux can use default branch behavior or let you override branch details when creating a pane.
 
 - Keep the default flow for fast creation, where dmux automatically picks the worktree and git branch names.
-- Optionally choose a different base branch per pane.
+- Optionally choose a different local or remote-tracking base branch per pane (for example, `origin/release/2026.04`). The picker hides remote branches with a local counterpart, but you can still type the remote name explicitly. Remote branches must already be fetched.
 - Optionally provide an explicit branch/worktree name (useful for issue-tracker ticket naming).
 - Multi-agent launches still use shared naming with agent-specific suffixes.
 
