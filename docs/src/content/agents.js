@@ -3,7 +3,7 @@ export const meta = { title: 'Agents' };
 export function render() {
   return `
     <h1>Agents</h1>
-    <p class="lead">dmux supports 12 AI coding agents. Each agent is automatically detected if its CLI is installed and available in your PATH.</p>
+    <p class="lead">dmux supports 13 AI coding agents. Each agent is automatically detected if its CLI is installed and available in your PATH.</p>
 
     <h2>Agent Detection</h2>
     <p>dmux automatically detects installed agents by searching:</p>
@@ -52,6 +52,9 @@ export function render() {
     <h2>Goal Mode</h2>
     <p>When <code>enableGoalModeByDefault</code> is enabled, new panes start supported agents with a <code>/goal</code> command built from the initial prompt. The new-pane prompt popup also includes a per-pane checkbox so you can turn goal mode on or off for that launch.</p>
     <p>dmux currently enables native goal launch behavior for Claude Code and Codex. Codex launches with the experimental <code>--enable goals</code> flag when goal mode is selected. Other agents receive the normal initial prompt unless they add compatible goal-mode support later.</p>
+
+    <h2>Oh My Hermes Notes</h2>
+    <p>Enable <code>omh</code> in settings after installing Oh My Hermes separately. dmux opens its interactive terminal and sends prompts through PTY input, never as CLI arguments. Permission and model selection stay inside OMH. Reopening uses <code>omh --resume</code> and requires choosing the session in OMH's picker when no native session ID is available.</p>
 
     <h2>Grok Build Notes</h2>
     <p>Grok Build is detected as <code>grok</code>. dmux starts the interactive TUI and pastes the initial prompt into it so the pane remains usable after the first response. Reopened Grok panes use <code>grok --continue</code> from the worktree directory.</p>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DmuxPane } from '../src/types.js';
+import { shouldMonitorPaneForStatusTracking } from '../src/services/PaneWorkerManager.js';
 import {
   detectAgentProcesses,
   extractAgentSessionId,
@@ -16,6 +17,21 @@ describe('pane agent tracking', () => {
     expect(identifyAgentCommand('zsh -c echo claude')).toBeUndefined();
   });
 
+  it('recognizes the Python OMH entrypoint without searching script arguments', () => {
+    expect(identifyAgentCommand('/opt/omh/venv/bin/python /home/user/.local/bin/omh -p work')).toBe('omh');
+    expect(identifyAgentCommand('/opt/omh/venv/bin/python3.14 -P -m omh.cli -p work')).toBe('omh');
+    expect(identifyAgentCommand('python -c "print(1)" /home/user/.local/bin/omh')).toBeUndefined();
+    expect(identifyAgentCommand('python notes.py /home/user/.local/bin/omh')).toBeUndefined();
+  });
+
+  it('consumes Python option values before identifying the program', () => {
+    expect(identifyAgentCommand('python3 -X utf8 -W ignore /tools/omh -p work')).toBe('omh');
+    expect(identifyAgentCommand('python3 -W ignore -m omh.cli')).toBe('omh');
+    expect(identifyAgentCommand('python3 -X omh helper.py')).toBeUndefined();
+    expect(identifyAgentCommand('python3 -W omh helper.py')).toBeUndefined();
+    expect(identifyAgentCommand('python3 -m helper omh')).toBeUndefined();
+  });
+
   it('finds an agent below the pane shell process', () => {
     const panes = parsePaneProcessSnapshots('%7\t100\tzsh\n%8\t200\tzsh\n');
     const processes = parseProcessSnapshots([
@@ -29,6 +45,30 @@ describe('pane agent tracking', () => {
       ['%7', { agent: 'codex', processId: 110 }],
       ['%8', null],
     ]));
+  });
+
+  it('keeps manually launched Python OMH panes active and monitored', () => {
+    const shellPane: DmuxPane = {
+      id: 'manual-omh',
+      slug: 'manual-omh',
+      prompt: '',
+      paneId: '%7',
+      type: 'shell',
+      shellType: 'zsh',
+    };
+    const observed = detectAgentProcesses(
+      [{ paneId: '%7', rootPid: 100, currentCommand: 'Python' }],
+      [
+        { pid: 100, parentPid: 1, command: '/bin/zsh' },
+        { pid: 110, parentPid: 100, command: '/opt/omh/venv/bin/python /home/user/.local/bin/omh -p work' },
+        { pid: 120, parentPid: 110, command: '/opt/omh/venv/bin/python -m hermes_cli.main --tui' },
+      ]
+    );
+    expect(observed.get('%7')).toEqual({ agent: 'omh', processId: 110 });
+    const active = syncPaneAgentMetadata([shellPane], observed, 10).panes[0];
+    expect(active.activeAgent).toBe('omh');
+    expect(active.agentProcessId).toBe(110);
+    expect(shouldMonitorPaneForStatusTracking(active)).toBe(true);
   });
 
   it('extracts exact Claude and Codex session IDs from open session files', () => {

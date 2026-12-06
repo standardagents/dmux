@@ -75,6 +75,24 @@ export function identifyAgentCommand(command: string): AgentName | undefined {
   // JavaScript CLIs commonly appear as `node /path/to/package/cli.js`. Only
   // inspect executable/script tokens, never later prompt arguments.
   const runtime = normalizeExecutable(tokens[0]);
+  if (/^python(?:\d+(?:\.\d+)*)?$/.test(runtime)) {
+    // Consume only Python interpreter options and its first program operand.
+    // Later arguments may be arbitrary prompt text, not an executable identity.
+    for (let index = 1; index < tokens.length; index++) {
+      const token = tokens[index];
+      if (token === '-m') return tokens[index + 1] === 'omh.cli' ? 'omh' : undefined;
+      if (token === '-W' || token === '-X') {
+        index++;
+        continue;
+      }
+      if (token.startsWith('-')) {
+        if (!/^-[bBdEiIOPqRsSuvx]+$/.test(token)) return undefined;
+        continue;
+      }
+      return normalizeExecutable(token) === 'omh' ? 'omh' : undefined;
+    }
+    return undefined;
+  }
   if (['node', 'nodejs', 'bun', 'deno'].includes(runtime)) {
     const scriptTokens = tokens.slice(1, 5).filter((token) => !token.startsWith('-'));
     for (const token of scriptTokens) {
