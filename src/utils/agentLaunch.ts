@@ -24,6 +24,7 @@ export const AGENT_IDS = [
   'cursor',
   'copilot',
   'crush',
+  'omh',
 ] as const;
 
 export type AgentName = typeof AGENT_IDS[number];
@@ -71,6 +72,27 @@ const homePath = (suffix: string): string[] =>
   HOME ? [`${HOME}/${suffix}`] : [];
 
 export const AGENT_REGISTRY: Readonly<Record<AgentName, AgentRegistryEntry>> = {
+  omh: {
+    id: 'omh',
+    name: 'Oh My Hermes',
+    shortLabel: 'oh',
+    description: 'Hermes workflow layer with the Oh My Hermes terminal frontend',
+    slugSuffix: 'omh',
+    installTestCommand: 'command -v omh 2>/dev/null || which omh 2>/dev/null',
+    commonPaths: [
+      ...homePath('.local/bin/omh'),
+      ...homePath('.bun/bin/omh'),
+      '/usr/local/bin/omh',
+      '/opt/homebrew/bin/omh',
+    ],
+    promptCommand: 'omh',
+    promptTransport: 'send-keys',
+    sendKeysSubmit: ['Enter'],
+    permissionFlags: {},
+    defaultEnabled: false,
+    resumeCommandTemplate: 'omh --resume',
+    resumeSessionCommandTemplate: 'omh --resume {sessionId}',
+  },
   claude: {
     id: 'claude',
     name: 'Claude Code',

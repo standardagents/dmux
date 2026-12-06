@@ -23,6 +23,16 @@ import {
 } from '../src/utils/agentLaunch.js';
 
 describe('agent launch utils', () => {
+  it('launches OMH through PTY input without unsupported permission or prompt flags', () => {
+    expect(getAgentDefinitions().some((agent) => agent.id === 'omh')).toBe(true);
+    expect(getPromptTransport('omh')).toBe('send-keys');
+    expect(buildAgentCommand('omh', 'bypassPermissions')).toBe('omh');
+    expect(buildInitialPromptCommand('omh', '--help', 'plan')).toBe('omh');
+    expect(buildResumeCommand('omh', '', 'local-abcd')).toBe("omh --resume 'local-abcd'");
+    expect(buildResumeCommand('omh', '')).toBe('omh --resume');
+    expect(getDefaultEnabledAgents()).not.toContain('omh');
+  });
+
   it('appends normalized slug suffix once', () => {
     expect(appendSlugSuffix('feature-a', 'Claude Code')).toBe('feature-a-claude-code');
     expect(appendSlugSuffix('feature-a-claude-code', 'claude-code')).toBe('feature-a-claude-code');
